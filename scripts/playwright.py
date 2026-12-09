@@ -88,7 +88,7 @@ async def run_pw(f, last_path=default_last_path, screenshot=True, permissions=No
             "timestamp": time.time(),
             "url": page.url,
             "type": "pageerror",
-            "text": str(error)
+            "text": error.stack
         }))
         current_pages.append(page)
 
