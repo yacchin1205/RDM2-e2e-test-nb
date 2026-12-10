@@ -390,6 +390,7 @@ class TestRunner:
                 folder_2=self.googledrive_folder_2,
                 storage_oauth_account_1=self.googledrive_account_1,
                 storage_oauth_account_2=self.googledrive_account_2,
+                ignore_https_errors=True,
             )
         )
         self.result_notebooks.append(
