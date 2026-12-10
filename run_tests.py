@@ -401,6 +401,7 @@ class TestRunner:
                 target_storage_name=storage_name,
                 target_storage_id=storage_id,
                 enable_1gb_file_upload=self.enable_1gb_file_upload,
+                skip_130mb_upload=self.skip_130mb_upload,
                 skip_failed_test=self.skip_failed_test,
                 exclude_notebooks=self.exclude_notebooks,
             )
