@@ -21,7 +21,7 @@ ACCOUNTS = {
 CHILDREN_EXPANSIONS = {'children': lambda item: True, 'children($filter=folder ne null)': lambda item: item['folder']}
 
 oauth = OAuthServer(blueprint, ACCOUNTS, '/common/oauth2/v2.0/authorize', '/common/oauth2/v2.0/token',
-                    rotate_refresh_token=True)
+                    expires_in=3600, rotate_refresh_token=True)
 items = {}
 download_keys = {}
 upload_sessions = {}

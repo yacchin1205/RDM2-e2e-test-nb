@@ -17,7 +17,10 @@ ACCOUNTS = {
     'dropbox-user-2': {'account_id': 'dbid:' + 'A' * 34 + '2', 'name': 'Dropbox User 2', 'folder': 'e2e-folder-2'},
 }
 
-oauth = OAuthServer(blueprint, ACCOUNTS, '/oauth2/authorize', '/oauth2/token', rotate_refresh_token=False)
+# Dropbox access tokens last four hours. RDM refreshes only tokens that expire within two hours, so it hands
+# WaterButler the same token for both ends of a move, which WaterButler needs to move within one storage.
+oauth = OAuthServer(blueprint, ACCOUNTS, '/oauth2/authorize', '/oauth2/token', expires_in=4 * 60 * 60,
+                    rotate_refresh_token=False)
 # Entries are keyed by (account, lower-cased path) because Dropbox paths are case-insensitive.
 entries = {}
 

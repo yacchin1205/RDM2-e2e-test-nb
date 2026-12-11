@@ -27,8 +27,9 @@ def new_id(prefix):
 class OAuthServer:
     """Issues codes and tokens for the accounts of one provider and resolves bearer tokens to accounts."""
 
-    def __init__(self, blueprint, accounts, authorize_path, token_path, rotate_refresh_token):
+    def __init__(self, blueprint, accounts, authorize_path, token_path, expires_in, rotate_refresh_token):
         self.accounts = accounts
+        self.expires_in = expires_in
         self.rotate_refresh_token = rotate_refresh_token
         self.codes = {}
         self.access_tokens = {}
@@ -77,7 +78,7 @@ class OAuthServer:
                 return jsonify(error='invalid_grant'), 400
             access = secrets.token_urlsafe(32)
             self.access_tokens[access] = account
-            response = {'access_token': access, 'token_type': 'Bearer', 'expires_in': 3600}
+            response = {'access_token': access, 'token_type': 'Bearer', 'expires_in': self.expires_in}
             if refresh is None or self.rotate_refresh_token:
                 if refresh is not None:
                     del self.refresh_tokens[refresh]
