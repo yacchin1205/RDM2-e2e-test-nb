@@ -1,7 +1,7 @@
 services:
   web:
     build: .
-    env_file: ./.state/fakegoogledrive.env
+    env_file: ./.state/fakeoauthstorage.env
     volumes:
       - ./.state:/certs:ro
     ports:

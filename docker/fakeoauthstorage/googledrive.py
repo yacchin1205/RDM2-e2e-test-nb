@@ -1,43 +1,27 @@
-"""FakeGoogleDrive serves the Google OAuth 2.0 and Drive v2 endpoints used by RDM and WaterButler."""
+"""Google OAuth 2.0 and Drive v2 endpoints used by RDM and WaterButler."""
 import hashlib
 import mimetypes
 import os
 import re
 import secrets
 import tempfile
-import threading
-from datetime import datetime, timezone
-from itertools import count
 from urllib.parse import urlencode
 
-from flask import Flask, abort, jsonify, redirect, render_template_string, request, send_file
+from flask import Blueprint, abort, jsonify, request, send_file
 
-app = Flask(__name__)
-CLIENT_ID = os.environ['FAKEGOOGLEDRIVE_CLIENT_ID']
-CLIENT_SECRET = os.environ['FAKEGOOGLEDRIVE_CLIENT_SECRET']
-REDIRECT_URI = os.environ['FAKEGOOGLEDRIVE_REDIRECT_URI']
-DATA_DIR = tempfile.mkdtemp(prefix='fakegoogledrive-')
+from oauth import OAuthServer, lock, new_id, now
+
+blueprint = Blueprint('googledrive', __name__)
+DATA_DIR = tempfile.mkdtemp(prefix='googledrive-')
 FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
 ACCOUNTS = {
     'drive-user-1': {'sub': '100000000000000000001', 'name': 'Drive User 1', 'folder': 'e2e-folder-1'},
     'drive-user-2': {'sub': '100000000000000000002', 'name': 'Drive User 2', 'folder': 'e2e-folder-2'},
 }
 
-lock = threading.Lock()
-ids = count(1)
-codes = {}
-access_tokens = {}
-refresh_tokens = {}
+oauth = OAuthServer(blueprint, ACCOUNTS, '/o/oauth2/auth', '/oauth2/v3/token', rotate_refresh_token=False)
 uploads = {}
 files = {}
-
-
-def now():
-    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-
-
-def new_id(prefix):
-    return f'{prefix}{next(ids):08d}'
 
 
 def create_item(account, title, mime_type, parent_id):
@@ -54,16 +38,6 @@ def create_item(account, title, mime_type, parent_id):
 for _account, _info in ACCOUNTS.items():
     _info['root'] = create_item(_account, 'My Drive', FOLDER_MIME_TYPE, None)['id']
     create_item(_account, _info['folder'], FOLDER_MIME_TYPE, _info['root'])
-
-
-def account_of_request():
-    header = request.headers.get('Authorization', '')
-    if not header.startswith('Bearer '):
-        abort(401)
-    account = access_tokens.get(header.removeprefix('Bearer '))
-    if account is None:
-        abort(401)
-    return account
 
 
 def owned_item(account, item_id):
@@ -141,106 +115,45 @@ def search(account, query, parent=None):
             if item['account'] == account and all(condition(item) for condition in conditions)]
 
 
-@app.get('/')
-def home():
-    return '<title>FakeGoogleDrive</title><h1>FakeGoogleDrive</h1>'
-
-
-@app.route('/o/oauth2/auth', methods=['GET', 'POST'])
-def authorize():
-    if request.args['client_id'] != CLIENT_ID or request.args['redirect_uri'] != REDIRECT_URI:
-        abort(400)
-    if request.args['response_type'] != 'code':
-        abort(400)
-    if request.method == 'GET':
-        return render_template_string(
-            '<title>FakeGoogleDrive</title><h1>Choose an account</h1>'
-            '<form method="post">{% for key, info in accounts.items() %}'
-            '<button type="submit" name="account" value="{{key}}">{{info.name}}</button>'
-            '{% endfor %}</form>', accounts=ACCOUNTS)
-    account = request.form['account']
-    if account not in ACCOUNTS:
-        abort(400)
-    code = secrets.token_urlsafe(32)
-    with lock:
-        codes[code] = account
-    return redirect(REDIRECT_URI + '?' + urlencode({'state': request.args['state'], 'code': code}))
-
-
-def authenticate_client():
-    auth = request.authorization
-    client_id, client_secret = (auth.username, auth.password) if auth else (
-        request.form['client_id'], request.form['client_secret'])
-    if client_id != CLIENT_ID or not secrets.compare_digest(client_secret, CLIENT_SECRET):
-        abort(401)
-
-
-def issue_tokens(account):
-    access, refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-    access_tokens[access] = account
-    refresh_tokens[refresh] = account
-    return jsonify(access_token=access, refresh_token=refresh, token_type='Bearer', expires_in=3600)
-
-
-@app.post('/oauth2/v3/token')
-def token():
-    authenticate_client()
-    grant_type = request.form['grant_type']
-    with lock:
-        if grant_type == 'authorization_code':
-            if request.form['redirect_uri'] != REDIRECT_URI:
-                abort(400)
-            account = codes.pop(request.form['code'], None)
-        elif grant_type == 'refresh_token':
-            account = refresh_tokens.pop(request.form['refresh_token'], None)
-        else:
-            abort(400)
-        if account is None:
-            return jsonify(error='invalid_grant'), 400
-        return issue_tokens(account)
-
-
-@app.get('/oauth2/v3/userinfo')
+@blueprint.get('/oauth2/v3/userinfo')
 def userinfo():
-    account = access_tokens.get(request.args['access_token'])
-    if account is None:
-        abort(401)
+    account = oauth.account_of_token(request.args['access_token'])
     return jsonify(sub=ACCOUNTS[account]['sub'], name=ACCOUNTS[account]['name'])
 
 
-@app.get('/drive/v2/about')
+@blueprint.get('/drive/v2/about')
 def about():
-    account = account_of_request()
+    account = oauth.account_of_request()
     return jsonify(kind='drive#about', name=ACCOUNTS[account]['name'], rootFolderId=ACCOUNTS[account]['root'])
 
 
-@app.get('/drive/v2/files')
+@blueprint.get('/drive/v2/files')
 def list_files():
-    account = account_of_request()
+    account = oauth.account_of_request()
     with lock:
         items = [serialize_item(item) for item in search(account, request.args.get('q', ''))]
     return jsonify(kind='drive#fileList', items=items)
 
 
-@app.get('/drive/v2/files/<item_id>/children')
+@blueprint.get('/drive/v2/files/<item_id>/children')
 def list_children(item_id):
-    account = account_of_request()
+    account = oauth.account_of_request()
     with lock:
         owned_item(account, item_id)
         items = search(account, request.args.get('q', ''), parent=item_id)
         return jsonify(kind='drive#childList', items=[{'kind': 'drive#childReference', 'id': item['id']} for item in items])
 
 
-@app.get('/drive/v2/files/<item_id>')
+@blueprint.get('/drive/v2/files/<item_id>')
 def get_file(item_id):
-    account = account_of_request()
+    account = oauth.account_of_request()
     with lock:
         return jsonify(serialize_item(owned_item(account, item_id)))
 
 
-@app.post('/drive/v2/files')
+@blueprint.post('/drive/v2/files')
 def create_folder():
-    account = account_of_request()
+    account = oauth.account_of_request()
     body = request.get_json()
     if body['mimeType'] != FOLDER_MIME_TYPE or len(body['parents']) != 1:
         abort(400)
@@ -249,9 +162,9 @@ def create_folder():
         return jsonify(serialize_item(create_item(account, body['title'], FOLDER_MIME_TYPE, parent['id'])))
 
 
-@app.patch('/drive/v2/files/<item_id>')
+@blueprint.patch('/drive/v2/files/<item_id>')
 def move_file(item_id):
-    account = account_of_request()
+    account = oauth.account_of_request()
     body = request.get_json()
     if set(body) - {'parents', 'title'}:
         abort(400)
@@ -266,9 +179,9 @@ def move_file(item_id):
         return jsonify(serialize_item(item))
 
 
-@app.put('/drive/v2/files/<item_id>')
+@blueprint.put('/drive/v2/files/<item_id>')
 def trash_file(item_id):
-    account = account_of_request()
+    account = oauth.account_of_request()
     body = request.get_json()
     if body != {'labels': {'trashed': 'true'}}:
         abort(400)
@@ -279,9 +192,9 @@ def trash_file(item_id):
         return jsonify(serialize_item(item))
 
 
-@app.post('/drive/v2/files/<item_id>/copy')
+@blueprint.post('/drive/v2/files/<item_id>/copy')
 def copy_file(item_id):
-    account = account_of_request()
+    account = oauth.account_of_request()
     body = request.get_json()
     with lock:
         source = owned_item(account, item_id)
@@ -294,9 +207,9 @@ def copy_file(item_id):
         return jsonify(serialize_item(copy))
 
 
-@app.get('/drive/v2/files/<item_id>/revisions')
+@blueprint.get('/drive/v2/files/<item_id>/revisions')
 def list_revisions(item_id):
-    account = account_of_request()
+    account = oauth.account_of_request()
     with lock:
         item = owned_item(account, item_id)
         return jsonify(kind='drive#revisionList', items=[serialize_revision(item, r) for r in item['revisions']])
@@ -309,27 +222,27 @@ def find_revision(item, revision_id):
     abort(404)
 
 
-@app.get('/drive/v2/files/<item_id>/revisions/<revision_id>')
+@blueprint.get('/drive/v2/files/<item_id>/revisions/<revision_id>')
 def get_revision(item_id, revision_id):
-    account = account_of_request()
+    account = oauth.account_of_request()
     with lock:
         item = owned_item(account, item_id)
         return jsonify(serialize_revision(item, find_revision(item, revision_id)))
 
 
-@app.get('/download/<item_id>/<revision_id>')
+@blueprint.get('/download/<item_id>/<revision_id>')
 def download(item_id, revision_id):
-    account = account_of_request()
+    account = oauth.account_of_request()
     with lock:
         item = owned_item(account, item_id)
         revision = find_revision(item, revision_id)
     return send_file(revision['path'], mimetype=item['mimeType'], conditional=True)
 
 
-@app.route('/upload/drive/v2/files', methods=['POST', 'PUT'], defaults={'item_id': None})
-@app.route('/upload/drive/v2/files/<item_id>', methods=['POST', 'PUT'])
+@blueprint.route('/upload/drive/v2/files', methods=['POST', 'PUT'], defaults={'item_id': None})
+@blueprint.route('/upload/drive/v2/files/<item_id>', methods=['POST', 'PUT'])
 def upload(item_id):
-    account = account_of_request()
+    account = oauth.account_of_request()
     if request.args['uploadType'] != 'resumable':
         abort(400)
     upload_id = request.args.get('upload_id')
@@ -381,11 +294,3 @@ def finish_upload(account, item_id, upload_id):
         item['revisions'].append({'id': revision_id, 'path': path, 'size': size, 'md5Checksum': digest.hexdigest(),
                                   'modifiedDate': item['modifiedDate'], 'originalFilename': metadata['title']})
         return jsonify(serialize_item(item))
-
-
-@app.errorhandler(400)
-@app.errorhandler(401)
-@app.errorhandler(404)
-def error(exception):
-    return jsonify(error={'code': exception.code, 'message': exception.description}), exception.code
-
