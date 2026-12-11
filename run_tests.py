@@ -15,12 +15,12 @@ import subprocess
 import shutil
 from datetime import datetime
 from pathlib import Path
-
-# Storages that FakeOAuthStorage can stand in for, with their names in RDM
-FAKE_OAUTH_STORAGE_NAMES = {'googledrive': 'Google Drive', 'dropbox': 'Dropbox', 'onedrive': 'OneDrive'}
 import papermill as pm
 from scripts.video_engine import execute_notebook
 import nbformat
+
+# Storages that FakeOAuthStorage can stand in for, with their names in RDM
+FAKE_OAUTH_STORAGE_NAMES = {'googledrive': 'Google Drive', 'dropbox': 'Dropbox', 'onedrive': 'OneDrive'}
 
 
 class TestRunner:
