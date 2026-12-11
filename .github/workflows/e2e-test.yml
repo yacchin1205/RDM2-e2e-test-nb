@@ -2673,7 +2673,7 @@ jobs:
         docker system prune -f
 
     - name: Upload Docker logs
-      if: failure()
+      if: failure() || cancelled()
       uses: actions/upload-artifact@v4
       with:
         name: docker-compose-logs-${{ matrix.test-group.name }}
