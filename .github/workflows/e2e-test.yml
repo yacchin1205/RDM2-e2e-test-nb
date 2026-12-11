@@ -873,7 +873,7 @@ jobs:
             mapcore_group_enabled: false
             nextcloud_enabled: true
           - name: user-googledrive
-            display_name: "User Tests (Google Drive via FakeGoogleDrive)"
+            display_name: "User Tests (Google Drive via FakeOAuthStorage)"
             include_admin: false
             skip_admin: true
             skip_metadata: true
@@ -889,7 +889,43 @@ jobs:
             flowable_enabled: false
             wiki_enabled: false
             mapcore_group_enabled: false
-            googledrive_enabled: true
+            fake_oauth_storage: googledrive
+          - name: user-dropbox
+            display_name: "User Tests (Dropbox via FakeOAuthStorage)"
+            include_admin: false
+            skip_admin: true
+            skip_metadata: true
+            skip_autofill: true
+            skip_default_storage: true
+            skip_login: true
+            skip_130mb_upload: true
+            minio_enabled: false
+            s3compatsigv4_enabled: false
+            weko_enabled: false
+            mibyo_db_enabled: false
+            jupyterhub_enabled: false
+            flowable_enabled: false
+            wiki_enabled: false
+            mapcore_group_enabled: false
+            fake_oauth_storage: dropbox
+          - name: user-onedrive
+            display_name: "User Tests (OneDrive via FakeOAuthStorage)"
+            include_admin: false
+            skip_admin: true
+            skip_metadata: true
+            skip_autofill: true
+            skip_default_storage: true
+            skip_login: true
+            skip_130mb_upload: true
+            minio_enabled: false
+            s3compatsigv4_enabled: false
+            weko_enabled: false
+            mibyo_db_enabled: false
+            jupyterhub_enabled: false
+            flowable_enabled: false
+            wiki_enabled: false
+            mapcore_group_enabled: false
+            fake_oauth_storage: onedrive
           - name: user-s3-minio
             display_name: "User Tests (Amazon S3 via MinIO)"
             include_admin: false
@@ -1156,7 +1192,7 @@ jobs:
       NEXTCLOUD_URL: https://192.168.168.167:18443
       NEXTCLOUD_USERNAME: e2eadmin
       NEXTCLOUD_PASSWORD: e2epassword123
-      GOOGLEDRIVE_ENABLED: ${{ matrix.test-group.googledrive_enabled == true && 'true' || 'false' }}
+      FAKE_OAUTH_STORAGE: ${{ matrix.test-group.fake_oauth_storage }}
       SHIBBOLETH_ENABLED: ${{ matrix.test-group.shibboleth_enabled == true && 'true' || 'false' }}
       SHIBBOLETH_ROLE: ${{ matrix.test-group.shibboleth_role }}
       MINIO_ENABLED: ${{ matrix.test-group.minio_enabled == true && 'true' || 'false' }}
@@ -1584,10 +1620,10 @@ jobs:
       working-directory: e2e-tests
       run: .github/scripts/setup_nextcloud.sh prepare ../RDM-osf.io
 
-    - name: Prepare FakeGoogleDrive configuration
-      if: env.GOOGLEDRIVE_ENABLED == 'true'
+    - name: Prepare FakeOAuthStorage configuration
+      if: env.FAKE_OAUTH_STORAGE != ''
       working-directory: e2e-tests
-      run: .github/scripts/setup_fakegoogledrive.sh prepare ../RDM-osf.io
+      run: .github/scripts/setup_fakeoauthstorage.sh prepare "$FAKE_OAUTH_STORAGE" ../RDM-osf.io
 
     - name: Prepare OAuth BinderHub settings
       if: env.BINDERHUB_ENABLED == 'true'
@@ -1741,11 +1777,11 @@ jobs:
         source ../e2e-tests/.github/scripts/setup_rdm.sh
         test_rdm_endpoints
 
-    - name: Start FakeGoogleDrive and trust its certificate
-      if: env.GOOGLEDRIVE_ENABLED == 'true'
+    - name: Start FakeOAuthStorage and trust its certificate
+      if: env.FAKE_OAUTH_STORAGE != ''
       working-directory: e2e-tests
       run: |
-        .github/scripts/setup_fakegoogledrive.sh install ../RDM-osf.io
+        .github/scripts/setup_fakeoauthstorage.sh install "$FAKE_OAUTH_STORAGE" ../RDM-osf.io
         cd ../RDM-osf.io
         source ../e2e-tests/.github/scripts/setup_rdm.sh
         test_rdm_endpoints
@@ -2301,8 +2337,8 @@ jobs:
         if [ "${NEXTCLOUD_ENABLED}" = "true" ]; then
           args+=(--nextcloud)
         fi
-        if [ "${GOOGLEDRIVE_ENABLED}" = "true" ]; then
-          args+=(--googledrive)
+        if [ -n "${FAKE_OAUTH_STORAGE}" ]; then
+          args+=("--fake-oauth-storage=${FAKE_OAUTH_STORAGE}")
         fi
         if [ "${JUPYTERHUB_ENABLED}" = "true" ]; then
           args+=(--jupyterhub)
@@ -2569,22 +2605,22 @@ jobs:
       working-directory: e2e-tests
       run: .github/scripts/setup_nextcloud.sh down
 
-    - name: Collect FakeGoogleDrive logs
-      if: always() && env.GOOGLEDRIVE_ENABLED == 'true'
+    - name: Collect FakeOAuthStorage logs
+      if: always() && env.FAKE_OAUTH_STORAGE != ''
       working-directory: e2e-tests
-      run: docker compose -f docker/fakegoogledrive/compose.yaml logs > fakegoogledrive-logs.txt 2>&1
+      run: docker compose -f docker/fakeoauthstorage/compose.yaml logs > fakeoauthstorage-logs.txt 2>&1
 
-    - name: Upload FakeGoogleDrive logs
-      if: always() && env.GOOGLEDRIVE_ENABLED == 'true'
+    - name: Upload FakeOAuthStorage logs
+      if: always() && env.FAKE_OAUTH_STORAGE != ''
       uses: actions/upload-artifact@v4
       with:
-        name: fakegoogledrive-logs-${{ matrix.test-group.name }}
-        path: e2e-tests/fakegoogledrive-logs.txt
+        name: fakeoauthstorage-logs-${{ matrix.test-group.name }}
+        path: e2e-tests/fakeoauthstorage-logs.txt
 
-    - name: Stop FakeGoogleDrive stack
-      if: always() && env.GOOGLEDRIVE_ENABLED == 'true'
+    - name: Stop FakeOAuthStorage stack
+      if: always() && env.FAKE_OAUTH_STORAGE != ''
       working-directory: e2e-tests
-      run: .github/scripts/setup_fakegoogledrive.sh down
+      run: .github/scripts/setup_fakeoauthstorage.sh down
 
     - name: Stop WEKO stack
       if: always() && (env.WEKO_ENABLED == 'true' || env.MIBYO_DB_ENABLED == 'true')

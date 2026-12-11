@@ -51,7 +51,7 @@ class TestRunner:
         self.enable_1gb_file_upload = False
         self.skip_autofill = False
         self.nextcloud_enabled = False
-        self.googledrive_enabled = False
+        self.fake_oauth_storage = None
         self.binderhub_enabled = False
         self.binderhub_binderhub_url = None
         self.binderhub_use_default_server = False
@@ -367,17 +367,17 @@ class TestRunner:
                 )
             )
 
-        if self.googledrive_enabled:
-            self.run_fake_google_drive_tests()
+        if self.fake_oauth_storage is not None:
+            self.run_fake_oauth_storage_tests()
 
         # OAuth storage tests (require manual setup, so skip in automated tests)
         print('\nSkipping OAuth storage tests (require manual setup)')
 
-    def run_fake_google_drive_tests(self):
-        """Run the OAuth storage notebooks against FakeGoogleDrive, which can be authorized without a person."""
-        storage_name = 'Google Drive'
-        storage_id = 'googledrive'
-        rdm_project_prefix = 'TEST-GOOGLEDRIVE-{}'.format(datetime.now().strftime('%Y%m%d-%H%M%S'))
+    def run_fake_oauth_storage_tests(self):
+        """Run the OAuth storage notebooks against FakeOAuthStorage, which can be authorized without a person."""
+        storage_id = self.fake_oauth_storage
+        storage_name = {storage['id']: storage['name'] for storage in self.storages_oauth}[storage_id]
+        rdm_project_prefix = 'TEST-{}-{}'.format(storage_id.upper(), datetime.now().strftime('%Y%m%d-%H%M%S'))
         self.result_notebooks.append(
             self.run_notebook(
                 'テスト手順-拡張ストレージ-アカウント設定.ipynb',
@@ -386,10 +386,10 @@ class TestRunner:
                 rdm_project_prefix=rdm_project_prefix,
                 target_storage_name=storage_name,
                 target_storage_id=storage_id,
-                folder_1=self.googledrive_folder_1,
-                folder_2=self.googledrive_folder_2,
-                storage_oauth_account_1=self.googledrive_account_1,
-                storage_oauth_account_2=self.googledrive_account_2,
+                folder_1=self.fake_oauth_storage_folder_1,
+                folder_2=self.fake_oauth_storage_folder_2,
+                storage_oauth_account_1=self.fake_oauth_storage_account_1,
+                storage_oauth_account_2=self.fake_oauth_storage_account_2,
                 ignore_https_errors=True,
             )
         )

@@ -3,7 +3,7 @@ set -xeuo pipefail
 
 if [[ $# -lt 2 ]]; then
   cat >&2 <<'USAGE'
-Usage: generate_ci_config.sh <output_path> <base_config_yaml> [--minio] [--nextcloud] [--googledrive] [--s3-minio] [--jupyterhub] [--binderhub] [--weko] [--flowable] [--s3compatsigv4] [--s3compatsigv4-inst] [--wiki] [--shibboleth]
+Usage: generate_ci_config.sh <output_path> <base_config_yaml> [--minio] [--nextcloud] [--fake-oauth-storage=<googledrive|dropbox|onedrive>] [--s3-minio] [--jupyterhub] [--binderhub] [--weko] [--flowable] [--s3compatsigv4] [--s3compatsigv4-inst] [--wiki] [--shibboleth]
 USAGE
   exit 1
 fi
@@ -13,7 +13,7 @@ BASE_CONFIG=$2
 shift 2
 MINIO=false
 NEXTCLOUD=false
-GOOGLEDRIVE=false
+FAKE_OAUTH_STORAGE=
 S3_MINIO=false
 JUPYTERHUB=false
 BINDERHUB=false
@@ -32,8 +32,8 @@ for arg in "$@"; do
     --nextcloud)
       NEXTCLOUD=true
       ;;
-    --googledrive)
-      GOOGLEDRIVE=true
+    --fake-oauth-storage=*)
+      FAKE_OAUTH_STORAGE=${arg#--fake-oauth-storage=}
       ;;
     --s3-minio)
       S3_MINIO=true
@@ -161,14 +161,14 @@ nextcloud_password: '${NEXTCLOUD_PASSWORD}'
 EOF
 fi
 
-if [[ "${GOOGLEDRIVE}" == "true" ]]; then
-  cat >> "${OUTPUT}" <<'EOF'
+if [[ -n "${FAKE_OAUTH_STORAGE}" ]]; then
+  cat >> "${OUTPUT}" <<EOF
 
-googledrive_enabled: true
-googledrive_account_1: 'drive-user-1'
-googledrive_account_2: 'drive-user-2'
-googledrive_folder_1: 'e2e-folder-1'
-googledrive_folder_2: 'e2e-folder-2'
+fake_oauth_storage: '${FAKE_OAUTH_STORAGE}'
+fake_oauth_storage_account_1: '${FAKE_OAUTH_STORAGE}-user-1'
+fake_oauth_storage_account_2: '${FAKE_OAUTH_STORAGE}-user-2'
+fake_oauth_storage_folder_1: 'e2e-folder-1'
+fake_oauth_storage_folder_2: 'e2e-folder-2'
 EOF
 fi
 
