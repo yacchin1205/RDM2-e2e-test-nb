@@ -15,6 +15,9 @@ import subprocess
 import shutil
 from datetime import datetime
 from pathlib import Path
+
+# Storages that FakeOAuthStorage can stand in for, with their names in RDM
+FAKE_OAUTH_STORAGE_NAMES = {'googledrive': 'Google Drive', 'dropbox': 'Dropbox', 'onedrive': 'OneDrive'}
 import papermill as pm
 from scripts.video_engine import execute_notebook
 import nbformat
@@ -376,7 +379,7 @@ class TestRunner:
     def run_fake_oauth_storage_tests(self):
         """Run the OAuth storage notebooks against FakeOAuthStorage, which can be authorized without a person."""
         storage_id = self.fake_oauth_storage
-        storage_name = {storage['id']: storage['name'] for storage in self.storages_oauth}[storage_id]
+        storage_name = FAKE_OAUTH_STORAGE_NAMES[storage_id]
         rdm_project_prefix = 'TEST-{}-{}'.format(storage_id.upper(), datetime.now().strftime('%Y%m%d-%H%M%S'))
         self.result_notebooks.append(
             self.run_notebook(
