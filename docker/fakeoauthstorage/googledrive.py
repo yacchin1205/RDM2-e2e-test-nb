@@ -15,8 +15,8 @@ blueprint = Blueprint('googledrive', __name__)
 DATA_DIR = tempfile.mkdtemp(prefix='googledrive-')
 FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
 ACCOUNTS = {
-    'drive-user-1': {'sub': '100000000000000000001', 'name': 'Drive User 1', 'folder': 'e2e-folder-1'},
-    'drive-user-2': {'sub': '100000000000000000002', 'name': 'Drive User 2', 'folder': 'e2e-folder-2'},
+    'googledrive-user-1': {'sub': '100000000000000000001', 'name': 'Drive User 1', 'folder': 'e2e-folder-1'},
+    'googledrive-user-2': {'sub': '100000000000000000002', 'name': 'Drive User 2', 'folder': 'e2e-folder-2'},
 }
 
 oauth = OAuthServer(blueprint, ACCOUNTS, '/o/oauth2/auth', '/oauth2/v3/token', rotate_refresh_token=False)

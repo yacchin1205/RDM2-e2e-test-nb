@@ -108,7 +108,7 @@ def list_folder():
             return not_found('path')
         children = [serialize(entry) for (owner, key), entry in entries.items()
                     if owner == account and parent_of(key) == path.lower()]
-    return jsonify(entries=children, cursor='', has_more=False)
+    return jsonify(entries=children, cursor='end-of-listing', has_more=False)
 
 
 @blueprint.post('/2/files/get_metadata')
