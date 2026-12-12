@@ -220,7 +220,8 @@ async def _save_dom(last_path=None):
     # Dump every frame; do not assume which frame holds the form.
     for frame in page.frames:
         try:
-            content = await frame.content()
+            # frame.content() has no timeout and waits forever while a navigation gets no response
+            content = await asyncio.wait_for(frame.content(), timeout=10)
         except Exception as e:
             content = f'<!-- frame unavailable url={frame.url}: {e} -->'
         parts.append(f'<!-- ===== FRAME url={frame.url} name={frame.name} ===== -->\n{content}')
