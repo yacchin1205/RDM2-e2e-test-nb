@@ -2606,7 +2606,7 @@ jobs:
       run: .github/scripts/setup_nextcloud.sh down
 
     - name: DEBUG dump Python stacks of WaterButler and FakeOAuthStorage
-      if: cancelled() && env.FAKE_OAUTH_STORAGE != ''
+      if: (failure() || cancelled()) && env.FAKE_OAUTH_STORAGE != ''
       working-directory: RDM-osf.io
       run: |
         dump='pip install -q py-spy; for pid in $(ls /proc | grep -E "^[0-9]+$"); do if grep -q -E "python|gunicorn|invoke" /proc/$pid/cmdline; then echo "=== pid $pid"; py-spy dump --pid $pid; fi; done'
