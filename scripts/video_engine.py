@@ -1,6 +1,7 @@
 """Execute a procedure with Papermill and save its captioned browser recording."""
 import json
 import logging
+import re
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,7 +17,8 @@ class VideoClient(PapermillNotebookClient):
     def control(self, source):
         reply = self.wait_for_reply(self.kc.execute(source, silent=True))['content']
         if reply['status'] != 'ok':
-            raise RuntimeError('\n'.join(reply['traceback']))
+            # The kernel colors its traceback for terminals; the message goes into the Excel summary
+            raise RuntimeError(re.sub(r'\x1b\[[0-9;]*m', '', '\n'.join(reply['traceback'])))
 
     def papermill_execute_cells(self):
         self.scenario = ''
