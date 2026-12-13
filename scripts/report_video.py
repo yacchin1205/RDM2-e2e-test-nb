@@ -181,8 +181,9 @@ class Recorder:
             setattr(cls, name, original)
         for browser in dict.fromkeys(context.browser for context in self.contexts):
             if browser.is_connected():
-                await self.save_browser(browser)
-                await browser.close()
+                # Closing never returns while the browser is stuck on a navigation without response
+                await asyncio.wait_for(self.save_browser(browser), timeout=120)
+                await asyncio.wait_for(browser.close(), timeout=120)
         if len(self.saved) != len(self.pages):
             raise ValueError('A browser closed before its videos were saved')
         manifest = {'run': self.run, 'cells': self.cells,

@@ -377,7 +377,9 @@ def _bytes_to_data_url(byte_data, mime_type="application/octet-stream"):
 
 async def upload_file(page, path):
     # Upload ボタンを使ってファイルをアップロード
-    await page.locator('//i[contains(@class, "fa-upload")]/../*[text() = "アップロード"]').click()
+    # The button appears only after the project page finishes loading, which waits behind
+    # the single-threaded API server, so allow it as long as a page transition.
+    await page.locator('//i[contains(@class, "fa-upload")]/../*[text() = "アップロード"]').click(timeout=60000)
     await page.set_input_files('//input[@type = "file"]', path, timeout=60000)
 
 async def upload_folder(page, path):
