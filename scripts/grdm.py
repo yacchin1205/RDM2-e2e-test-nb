@@ -6,9 +6,26 @@ import os
 import re
 import time
 import traceback
+from dataclasses import dataclass
 from urllib.parse import urljoin
 
 from playwright.async_api import expect
+
+
+@dataclass
+class ProfileEditData:
+    full: str
+    family_ja: str
+    given_ja: str
+    family: str
+    given: str
+    job_institution_ja: str
+    job_institution: str
+    job_department_ja: str
+    job_department: str
+    school_institution: str
+    school_department: str
+    social: dict | None = None
 
 
 def terms_banner(page):
@@ -293,7 +310,10 @@ async def delete_project(page, transition_timeout=30000, is_component=False):
         await page.locator('//button[text() = "コンポーネントを削除" and @data-target = "#nodesDelete"]').click()
     else:
         await page.locator('//button[text() = "プロジェクトを削除" and @data-target = "#nodesDelete"]').click()
+    await confirm_delete(page, transition_timeout=transition_timeout)
 
+async def confirm_delete(page, transition_timeout=30000):
+    """削除ダイアログで、表示された確認用の文字列を入力して「削除」をクリックする"""
     confirmation_label = page.locator('//strong[@data-bind = "text: confirmationString"]')
     await expect(confirmation_label).to_have_count(1, timeout=transition_timeout)
     confirmation = await confirmation_label.text_content()
@@ -598,6 +618,8 @@ async def go_to_profile(page, transition_timeout=30000):
     storage_usage = storage_text.replace('ストレージ使用率', '').strip()
     print(f'ストレージ使用率: {storage_usage}')
     return storage_usage
+
+
 
 # ストレージ使用率の単位は SI (1 KB = 1000 B, 1 MB = 1000000 B, ...)
 _UNIT_MULTIPLIERS = {'B': 1, 'KB': 1000, 'MB': 1000000, 'GB': 1000000000, 'TB': 1000000000000}
@@ -1195,3 +1217,31 @@ async def post_comment_reply(parent, text):
     replies = parent.locator(':scope > .comment-list')
     await replies.locator('.comment-box').fill(text)
     await replies.locator('.btn-success').click()
+
+
+async def add_contributor(page, display_name, transition_timeout=30000):
+    """メンバー画面で、表示名で検索したユーザーを「読込み / 書込み」権限で追加する"""
+    await page.locator('a[href="#addContributors"]').click()
+    await expect(page.locator('#addContributors .modal-title')).to_have_text('メンバーを追加', timeout=transition_timeout)
+
+    await page.locator('#addContributors .input-group input.form-control').fill(display_name)
+    await page.locator('#addContributors input[type="submit"][value="検索"]').click()
+    result_row = page.locator('#addContributors').locator(
+        f'//div[contains(@class, "col-md-4")]//tr[.//span[text()="{display_name}"]]'
+    )
+    await result_row.locator('a.contrib-button.btn-success').click(timeout=transition_timeout)
+
+    adding_row = page.locator('#addContributors').locator(
+        f'//div[contains(@class, "col-md-8")]//tr[.//span[text()="{display_name}"]]'
+    )
+    # The options carry no value attribute; they are ordered read, write, admin
+    await adding_row.locator('select').select_option(index=1, timeout=transition_timeout)
+    await page.locator('#addContributors .modal-footer').locator(
+        '//a[contains(@class, "btn-success") and contains(text(), "追加")]'
+    ).click()
+    await expect(page.locator('#addContributors')).to_be_hidden(timeout=transition_timeout)
+
+    member_row = page.locator('#manageContributorsTable').locator(
+        f'//tr[.//*[contains(@class, "name-search") and normalize-space(text())="{display_name}"]]'
+    )
+    await expect(member_row.locator('td.permissions select')).to_have_value('write', timeout=transition_timeout)

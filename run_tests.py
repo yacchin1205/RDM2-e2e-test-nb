@@ -96,6 +96,8 @@ class TestRunner:
         self.collection_provider_name = None
         # Member display specific parameters
         self.member_display_enabled = False
+        # Project link and component tests
+        self.project_links_components_enabled = False
         # Workflow admin user parameters
         self.idp_name_integrated_admin = None
         self.idp_username_integrated_admin = None
@@ -147,6 +149,12 @@ class TestRunner:
         self.group_search = None
         self.group_note_text = None
         self.mapcore_group_enabled = False
+
+        # Profile test parameters
+        self.profile_idp_name_1 = None
+        self.profile_idp_username_1 = None
+        self.profile_idp_password_1 = None
+        self.profile_enabled = False
 
         # Exclude notebooks
         self.exclude_notebooks = []
@@ -781,6 +789,23 @@ class TestRunner:
         )
             
 
+    def run_project_links_components_tests(self):
+        """Run project link and component tests."""
+        print('\n=== Project Link and Component Tests ===')
+        if not self.project_links_components_enabled:
+            print('Skipping Project Link and Component tests (project_links_components_enabled=false)')
+            return
+
+        users = dict(
+            idp_user_display_name_1=self.idp_user_display_name_1,
+            idp_name_2=self.idp_name_2,
+            idp_username_2=self.idp_username_2,
+            idp_user_display_name_2=self.idp_user_display_name_2,
+            idp_password_2=self.idp_password_2,
+        )
+        for notebook in ['テスト手順-プロジェクト-リンク.ipynb', 'テスト手順-プロジェクト-コンポーネント.ipynb']:
+            self.result_notebooks.append(self.run_notebook(notebook, **users))
+
     def run_mapcore_group_tests(self):
         """Run Mapcore group tests."""
         print('\n=== Mapcore group Tests ===')
@@ -877,6 +902,27 @@ class TestRunner:
                 other_institution_id=self.other_institution_id,
                 skip_failed_test=self.skip_failed_test,
                 exclude_notebooks=self.exclude_notebooks,
+            )
+        )
+        
+    def run_profile_tests(self):
+        """Run profile screen tests."""
+        print('\n=== Profile Tests ===')
+        if not self.profile_enabled:
+            print('Skipping Profile tests (profile_enabled=false)')
+            return
+        
+        missing_params = [name for name in ['profile_idp_name_1', 'profile_idp_username_1', 'profile_idp_password_1'] if not getattr(self, name, None)]
+        if missing_params:
+            print('Error: Missing Profile parameters: ' + ', '.join(missing_params))
+            sys.exit(1)
+
+        self.result_notebooks.append(
+            self.run_notebook(
+                'テスト手順-プロフィール.ipynb',
+                idp_name_1=self.profile_idp_name_1,
+                idp_username_1=self.profile_idp_username_1,
+                idp_password_1=self.profile_idp_password_1,
             )
         )
 
@@ -993,6 +1039,8 @@ class TestRunner:
         self.run_wiki_tests()
         self.run_institutional_admin_authorization_tests()
         self.run_member_display_tests()
+        self.run_profile_tests()
+        self.run_project_links_components_tests()
 
         result_notebooks = [result_notebook for result_notebook in self.result_notebooks if result_notebook is not None]
         
